@@ -27,6 +27,9 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/')
     return send(res, 200, fs.readFileSync(path.join(__dirname, 'public.html')), 'text/html');
 
+  if (req.method === 'GET' && pathname === '/api/health')
+    return send(res, 200, { status: 'ok', uptime: process.uptime() });
+
   if (req.method === 'GET' && pathname === '/api/links')
     return send(res, 200, Object.entries(links).map(([code, l]) => ({ code, ...l }))
       .sort((a, b) => b.created - a.created));
