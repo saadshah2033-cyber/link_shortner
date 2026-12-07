@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shortly</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#f4f5f7;color:#222;max-width:720px;margin:40px auto;padding:0 16px}
+  h1{margin-bottom:4px} p.sub{color:#666;margin-top:0}
+  form{display:flex;gap:8px;flex-wrap:wrap;background:#fff;padding:16px;border-radius:10px;box-shadow:0 1px 3px #0001}
+  input{padding:10px;border:1px solid #ccc;border-radius:6px;font-size:15px}
+  input[name=url]{flex:1 1 300px} input[name=alias]{flex:0 1 140px}
+  button{padding:10px 16px;border:0;border-radius:6px;background:#4f46e5;color:#fff;font-size:15px;cursor:pointer}
+  button:hover{background:#4338ca}
+  #err{color:#c00;min-height:20px;margin:8px 0}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px #0001}
+  td,th{padding:10px;text-align:left;border-bottom:1px solid #eee;font-size:14px}
+  td.u{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#666}
+  .sm{padding:4px 8px;font-size:12px;background:#e5e7eb;color:#222} .sm:hover{background:#d1d5db}
+</style>
+</head>
+<body>
+<h1>🔗 Shortly</h1>
+<p class="sub">Shorten links and track clicks.</p>
+<form id="f">
+  <input name="url" placeholder="https://example.com/very/long/url" required>
+  <input name="alias" placeholder="alias (optional)">
+  <button>Shorten</button>
+</form>
+<div id="err"></div>
+<table><thead><tr><th>Short</th><th>Destination</th><th>Clicks</th><th></th></tr></thead><tbody id="list"></tbody></table>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+async function load() {
+  const links = await (await fetch('/api/links')).json();
+  $('#list').innerHTML = links.map((l) => {
+    const short = location.origin + '/' + l.code;
+    return `<tr><td><a href="${short}" target="_blank">/${esc(l.code)}</a></td>
+      <td class="u" title="${esc(l.url)}">${esc(l.url)}</td><td>${l.clicks}</td>
+      <td><button class="sm" onclick="navigator.clipboard.writeText('${short}');this.textContent='Copied'">Copy</button>
+      <button class="sm" onclick="del('${l.code}')">Delete</button></td></tr>`;
+  }).join('') || '<tr><td colspan="4">No links yet.</td></tr>';
+}
+async function del(code) { await fetch('/api/links/' + code, { method: 'DELETE' }); load(); }
+$('#f').onsubmit = async (e) => {
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target));
+  const r = await fetch('/api/links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fd) });
+  const d = await r.json().catch(() => ({}));
+  $('#err').textContent = r.ok ? '' : d.error;
+  if (r.ok) { e.target.reset(); load(); }
+};
+load();
+</script>
+</body>
+</html>
